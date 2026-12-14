@@ -1,14 +1,52 @@
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi import Path
 from fastapi import HTTPException
 from fastapi import Query
 import json
+from typing import Annotated
+from pydantic import BaseModel
+from pydantic import computed_field,field_validator,Field
 app = FastAPI()
+
+class Patient(BaseModel):
+    id : Annotated[str,[Field(...,description="Patient id",examples=['P001','P002'])]]
+    name:str
+    age:Annotated[int,Field(...,description='Enter age of patiend',gt=0,lt=101)] 
+    gender :Annotated[str,Field(...,examples=['Male','Female'])]
+    city:str
+    height:float 
+    weight:float
+    # bmi:calc_bmi
+    # verdict:calc_verdict
+
+    @computed_field
+    @property
+    def calc_bmi(self)-> float:
+        bmi = round(self.weight/(self.height)**2)
+        return bmi
+
+    @computed_field
+    @property
+    def calc_verdict(self)->str:
+        if self.calc_bmi > 21:
+            verdict = "obese"
+            return verdict
+        else :
+            verdict = "normal"
+            return verdict
+
+
+
 
 def load_data():
     with open(r"C:\Work\FastAPI\patients.json","r") as f:
         data = json.load(f)
     return data
+
+def save_data(data):
+    with open(r"C:\Work\FastAPI\patients.json","w") as f:
+        json.dump(data,f)
 
 
 @app.get("/")
@@ -58,4 +96,21 @@ def sort_patients(sort_by:str = Query(...,description="sort on height, weight, b
     return sorted_data
     
 
-# lecture 5
+# lecture 6 
+@app.post('/create')
+def add_pat(patient:Patient):
+
+    #step 1 Load data
+    data = load_data()
+
+    #step 2 check for alr existing
+    if patient.id in data:
+        raise HTTPException(status_code=400,detail="Pat already exists")
+
+    #step 3 add new pat in db
+    data[patient.id]= patient.model_dump(exclude=['id'])
+
+    #step 4 save data to fastapi
+    
+    save_data(data)
+    return JSONResponse(status_code=201,content={'msg':'patient created suscessfully'})
